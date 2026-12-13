@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SalonPad</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#111;color:#fff;text-align:center;padding:20px}
+.big{font-size:2.2em}
+.ans{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ans button{font-size:1.6em;padding:24px 10px;min-height:20vh;border:0;border-radius:16px;color:#fff}
+.c0{background:#e53935}.c1{background:#1e88e5}.c2{background:#43a047}.c3{background:#f9a825}
+input,.btn{font-size:1.3em;padding:12px;border-radius:12px;border:0;margin:6px}
+.btn{background:#7c4dff;color:#fff}
+ul{list-style:none;padding:0;font-size:1.5em}
+</style></head><body><div id="app"><h1>SalonPad</h1><p>Chargement…</p></div>
+<script>window.onerror=function(m){document.getElementById("app").innerHTML="<p>Erreur : "+m+"</p>"}</script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.3.2/dist/peerjs.min.js"></script>
+<script>
+const Q=[
+["Capitale de l'Australie ?",["Sydney","Canberra","Melbourne","Perth"],1],
+["Combien de joueurs dans une équipe de foot ?",["9","10","11","12"],2],
+["Planète la plus proche du Soleil ?",["Vénus","Mars","Mercure","Terre"],2],
+["Qui a peint la Joconde ?",["Picasso","Van Gogh","Monet","Léonard de Vinci"],3],
+["Combien de pattes a une araignée ?",["6","8","10","12"],1],
+["Plus grand océan du monde ?",["Pacifique","Atlantique","Indien","Arctique"],0]];
+const S='▲◆●■', $=document.getElementById('app'), room=new URLSearchParams(location.search).get('room');
+const esc=s=>String(s).replace(/[<>&"]/g,'');
+room?pad():tv();
+
+function tv(){
+  const id='salonpad-'+Math.random().toString(36).slice(2,7), peer=new Peer(id), P={};
+  let qi=-1, ans={}, t0, timer, open=false;
+  const send=m=>Object.values(P).forEach(p=>p.c.send(m));
+  peer.on('open',lobby);
+  peer.on('connection',c=>c.on('data',d=>{
+    if(d.t=='join'){P[c.peer]={name:esc(d.name),score:0,c}; if(qi<0)lobby()}
+    if(d.t=='ans'&&open&&!(c.peer in ans)){ans[c.peer]=[d.a,Date.now()-t0]; if(Object.keys(ans).length>=Object.keys(P).length)end()}
+  }));
+  function lobby(){
+    const url=location.href.split('?')[0]+'?room='+id, n=Object.keys(P).length;
+    $.innerHTML=`<h1>SalonPad</h1><p class=big>Scanne pour jouer 📱</p>
+    <img src="https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=${encodeURIComponent(url)}">
+    <ul>${Object.values(P).map(p=>'<li>'+p.name).join('')}</ul>
+    ${n?'<button class=btn onclick=go()>Lancer le quiz</button>':'<p>En attente des joueurs…</p>'}`;
+  }
+  window.go=function(){
+    qi++; if(qi>=Q.length)return final();
+    ans={}; t0=Date.now(); open=true; const [q,a]=Q[qi]; let s=15;
+    $.innerHTML=`<p>Question ${qi+1}/${Q.length}</p><h1 class=big>${q}</h1>
+    <div class=ans>${a.map((x,i)=>`<button class=c${i}>${S[i]} ${x}</button>`).join('')}</div><h2 id=tm>15 s</h2>`;
+    send({t:'q',n:a.length});
+    timer=setInterval(()=>{s--; document.getElementById('tm').textContent=s+' s'; if(s<=0)end()},1000);
+  };
+  function end(){
+    if(!open)return; open=false; clearInterval(timer); const g=Q[qi][2];
+    for(const k in ans){const [a,ms]=ans[k]; if(a==g&&P[k])P[k].score+=Math.max(100,1000-Math.floor(ms/15))}
+    send({t:'wait'});
+    $.innerHTML=`<h1>Réponse : ${S[g]} ${Q[qi][1][g]}</h1>${board()}<button class=btn onclick=go()>Suivant</button>`;
+  }
+  const board=()=>'<ul>'+Object.values(P).sort((a,b)=>b.score-a.score).map((p,i)=>`<li>${i?'':'👑 '}${p.name} — ${p.score}`).join('')+'</ul>';
+  function final(){send({t:'end'}); $.innerHTML='<h1>🏆 Classement final</h1>'+board()}
+}
+
+function pad(){
+  const msg=t=>$.innerHTML='<h1 class=big>'+t+'</h1>';
+  $.innerHTML=`<h1>SalonPad</h1><input id=n placeholder="Ton prénom" maxlength=12><br><button class=btn id=j>Rejoindre</button>`;
+  document.getElementById('j').onclick=()=>{
+    const name=document.getElementById('n').value.trim()||'Joueur';
+    msg('Connexion…');
+    const peer=new Peer();
+    peer.on('error',e=>msg('Erreur : '+e.type));
+    peer.on('open',()=>{
+      const c=peer.connect(room);
+      c.on('open',()=>{c.send({t:'join',name}); msg('Tu es dans la partie !<br>Regarde la TV 📺')});
+      c.on('data',d=>{
+        if(d.t=='q'){
+          $.innerHTML='<div class=ans>'+[...Array(d.n)].map((_,i)=>`<button class=c${i} data-a=${i}>${S[i]}</button>`).join('')+'</div>';
+          $.querySelectorAll('button').forEach(b=>b.onclick=()=>{c.send({t:'ans',a:+b.dataset.a}); msg('Réponse envoyée ✅')});
+        }
+        if(d.t=='wait')msg('Regarde la TV 📺');
+        if(d.t=='end')msg('Partie terminée 🏆');
+      });
+    });
+  };
+}
+</script></body></html>

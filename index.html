@@ -1,82 +1,165 @@
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>SalonPad</title>
 <style>
-body{margin:0;font-family:system-ui,sans-serif;background:#111;color:#fff;text-align:center;padding:20px}
-.big{font-size:2.2em}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:radial-gradient(circle at 20% 0,#3b1d7a,#0d0b1f 60%);color:#fff;text-align:center;min-height:100vh;padding:20px;user-select:none}
+h1{margin:.3em 0}.big{font-size:2.2em}.logo{font-size:3em;font-weight:900;background:linear-gradient(90deg,#ff5f9e,#ffd166,#4dd4ff);-webkit-background-clip:text;color:transparent}
+.home{display:flex;gap:30px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+.cat{display:grid;grid-template-columns:repeat(3,230px);gap:18px}
+.card{border:0;border-radius:22px;padding:22px 12px;color:#fff;font-size:1.3em;font-weight:700;cursor:pointer;box-shadow:0 8px 24px #0006;transition:.2s}
+.card:hover,.card:focus{transform:scale(1.07);outline:4px solid #fff}
+.card span{display:block;font-size:2.4em}.card small{display:block;font-weight:400;font-size:.65em;opacity:.9;margin-top:6px}
+.side{background:#ffffff14;border-radius:22px;padding:18px;width:300px}
+.side img{background:#fff;padding:10px;border-radius:14px}
 .ans{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .ans button{font-size:1.6em;padding:24px 10px;min-height:20vh;border:0;border-radius:16px;color:#fff}
 .c0{background:#e53935}.c1{background:#1e88e5}.c2{background:#43a047}.c3{background:#f9a825}
-input,.btn{font-size:1.3em;padding:12px;border-radius:12px;border:0;margin:6px}
-.btn{background:#7c4dff;color:#fff}
-ul{list-style:none;padding:0;font-size:1.5em}
-</style></head><body><div id="app"><h1>SalonPad</h1><p>Chargement…</p></div>
+input,.btn{font-size:1.3em;padding:12px 20px;border-radius:14px;border:0;margin:6px}
+.btn{background:#7c4dff;color:#fff;cursor:pointer}
+ul{list-style:none;padding:0;font-size:1.4em}li{margin:6px 0}
+.dot{display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-right:6px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:420px;margin:auto}
+.pad button{font-size:3em;height:22vh;border:0;border-radius:20px;background:#ffffff22;color:#fff}
+.huge{width:70vw;height:70vw;max-width:400px;max-height:400px;border-radius:50%;border:0;font-size:2em;font-weight:900;color:#fff;background:#ff4f7b;box-shadow:0 10px 0 #a8234a}
+.huge:active{transform:translateY(8px);box-shadow:0 2px 0 #a8234a}
+.bar{height:44px;border-radius:22px;margin:10px auto;max-width:900px;background:#ffffff14;text-align:left}
+.bar div{height:100%;border-radius:22px;padding:0 16px;line-height:44px;font-weight:700;transition:width .2s}
+canvas{background:#0006;border-radius:16px;max-width:95vw}
+</style></head><body><div id="app"><h1 class=logo>SalonPad</h1><p>Chargement…</p></div>
 <script>window.onerror=function(m){document.getElementById("app").innerHTML="<p>Erreur : "+m+"</p>"}</script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.3.2/dist/peerjs.min.js"></script>
 <script>
-const Q=[
+const QUIZ=[
 ["Capitale de l'Australie ?",["Sydney","Canberra","Melbourne","Perth"],1],
 ["Combien de joueurs dans une équipe de foot ?",["9","10","11","12"],2],
 ["Planète la plus proche du Soleil ?",["Vénus","Mars","Mercure","Terre"],2],
 ["Qui a peint la Joconde ?",["Picasso","Van Gogh","Monet","Léonard de Vinci"],3],
 ["Combien de pattes a une araignée ?",["6","8","10","12"],1],
 ["Plus grand océan du monde ?",["Pacifique","Atlantique","Indien","Arctique"],0]];
-const S='▲◆●■', $=document.getElementById('app'), room=new URLSearchParams(location.search).get('room');
+const VF=[
+["Le dauphin est un poisson.",1],["La tour Eiffel est à Paris.",0],["Une semaine compte 8 jours.",1],
+["L'eau bout à 100 °C.",0],["Le soleil est une étoile.",0],["Les pingouins vivent au pôle Sud.",1]].map(([q,g])=>[q,["Vrai","Faux"],g]);
+const S='▲◆●■', COL=['#ff4f7b','#4dd4ff','#ffd166','#5cf28a','#c77dff','#ff9f43','#f8f8f8','#00e0c6'];
+const GAMES=[
+ ['quiz','🧠','Quiz','Le plus rapide gagne','#7c4dff'],
+ ['maze','🌀','Labyrinthe','Premier à la sortie !','#00a6a6'],
+ ['reflex','⚡','Réflexe','Appuie au feu vert','#ff4f7b'],
+ ['vf','✅','Vrai ou Faux','Réponds vite','#1e88e5'],
+ ['tap','🏃','Course de clics','Tape le plus vite','#ff9f43']];
+const $=document.getElementById('app'), room=new URLSearchParams(location.search).get('room');
 const esc=s=>String(s).replace(/[<>&"]/g,'');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 room?pad():tv();
 
 function tv(){
   const id='salonpad-'+Math.random().toString(36).slice(2,7), peer=new Peer(id), P={};
-  let qi=-1, ans={}, t0, timer, open=false;
+  let onIn=null, inGame=false;
   const send=m=>Object.values(P).forEach(p=>p.c.send(m));
-  peer.on('open',lobby);
+  const list=()=>Object.values(P);
+  const dot=p=>`<span class=dot style="background:${p.col}"></span>`;
+  peer.on('open',home);
   peer.on('connection',c=>c.on('data',d=>{
-    if(d.t=='join'){P[c.peer]={name:esc(d.name),score:0,c}; if(qi<0)lobby()}
-    if(d.t=='ans'&&open&&!(c.peer in ans)){ans[c.peer]=[d.a,Date.now()-t0]; if(Object.keys(ans).length>=Object.keys(P).length)end()}
+    if(d.t=='join'&&!P[c.peer]){P[c.peer]={name:esc(d.name),score:0,c,col:COL[list().length%8]}; c.send({t:'me',col:P[c.peer].col}); if(!inGame)home()}
+    if(d.t=='in'&&onIn&&P[c.peer])onIn(P[c.peer],d.v);
   }));
-  function lobby(){
-    const url=location.href.split('?')[0]+'?room='+id, n=Object.keys(P).length;
-    $.innerHTML=`<h1>SalonPad</h1><p class=big>Scanne pour jouer 📱</p>
-    <img src="https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=${encodeURIComponent(url)}">
-    <ul>${Object.values(P).map(p=>'<li>'+p.name).join('')}</ul>
-    ${n?'<button class=btn onclick=go()>Lancer le quiz</button>':'<p>En attente des joueurs…</p>'}`;
+  const board=()=>'<ul>'+list().sort((a,b)=>b.score-a.score).map((p,i)=>`<li>${i?'':'👑 '}${dot(p)}${p.name} — ${p.score}</li>`).join('')+'</ul>';
+  function home(){
+    inGame=false; onIn=null; send({t:'msg',x:'Regarde la TV 📺<br>On choisit un jeu…'});
+    const url=location.href.split('?')[0]+'?room='+id;
+    $.innerHTML=`<h1 class=logo>SalonPad</h1><div class=home>
+      <div class=cat>${GAMES.map((g,i)=>`<button class=card style="background:linear-gradient(135deg,${g[4]},#0008)" onclick=play(${i})><span>${g[1]}</span>${g[2]}<small>${g[3]}</small></button>`).join('')}</div>
+      <div class=side><b>Scanne pour jouer 📱</b><br><br><img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}">
+      ${list().length?board():'<p>En attente des joueurs…</p>'}</div></div>`;
   }
-  window.go=function(){
-    qi++; if(qi>=Q.length)return final();
-    ans={}; t0=Date.now(); open=true; const [q,a]=Q[qi]; let s=15;
-    $.innerHTML=`<p>Question ${qi+1}/${Q.length}</p><h1 class=big>${q}</h1>
-    <div class=ans>${a.map((x,i)=>`<button class=c${i}>${S[i]} ${x}</button>`).join('')}</div><h2 id=tm>15 s</h2>`;
-    send({t:'q',n:a.length});
-    timer=setInterval(()=>{s--; document.getElementById('tm').textContent=s+' s'; if(s<=0)end()},1000);
+  window.play=async i=>{
+    if(!list().length)return alert('Scanne le QR code pour rejoindre !');
+    inGame=true; const g=GAMES[i];
+    $.innerHTML=`<h1 class=big>${g[1]} ${g[2]}</h1><p class=big>${g[3]}</p><h1 id=cd class=logo>3</h1>`; send({t:'msg',x:g[1]+' '+g[2]+'<br>Prépare-toi !'});
+    for(let s=3;s>0;s--){document.getElementById('cd').textContent=s; await sleep(1000)}
+    await G[g[0]](); onIn=null; send({t:'msg',x:'Fin du jeu 🏆'});
+    $.innerHTML=`<h1>🏆 Classement</h1>${board()}<button class=btn onclick=home()>Retour au catalogue</button>`;
   };
-  function end(){
-    if(!open)return; open=false; clearInterval(timer); const g=Q[qi][2];
-    for(const k in ans){const [a,ms]=ans[k]; if(a==g&&P[k])P[k].score+=Math.max(100,1000-Math.floor(ms/15))}
-    send({t:'wait'});
-    $.innerHTML=`<h1>Réponse : ${S[g]} ${Q[qi][1][g]}</h1>${board()}<button class=btn onclick=go()>Suivant</button>`;
+  window.home=home;
+  const G={
+    quiz:()=>questions(QUIZ),
+    vf:()=>questions(VF),
+    async reflex(){
+      for(let r=1;r<=5;r++){
+        const done=new Set(); let green=false, rank=0;
+        $.innerHTML=`<p>Manche ${r}/5</p><div style="height:60vh;border-radius:30px;background:#c62828;display:flex;align-items:center;justify-content:center"><h1 class=big id=st>Attends…</h1></div>`;
+        send({t:'btn',x:'TOP !'});
+        onIn=p=>{if(done.has(p))return; done.add(p);
+          if(!green)p.score-=100; else p.score+=[500,300,200][rank++]||100;};
+        await sleep(2000+Math.random()*3000); green=true;
+        const box=$.querySelector('div'); box.style.background='#2e7d32'; document.getElementById('st').textContent='MAINTENANT !';
+        for(let t=0;t<30&&done.size<list().length;t++)await sleep(100);
+        await sleep(800);
+      }
+    },
+    async tap(){
+      const n={}; list().forEach(p=>n[p.name]=0);
+      send({t:'btn',x:'TAPE !'}); onIn=p=>n[p.name]++;
+      for(let s=10;s>0;s--){
+        const max=Math.max(30,...Object.values(n));
+        $.innerHTML=`<h1>🏃 ${s} s</h1>`+list().map(p=>`<div class=bar><div style="width:${Math.max(8,n[p.name]/max*100)}%;background:${p.col};color:#000">${p.name} ${n[p.name]}</div></div>`).join('');
+        await sleep(1000);
+      }
+      list().forEach(p=>p.score+=n[p.name]*10);
+    },
+    maze(){return new Promise(res=>{
+      const W=17,H=9,cs=Math.min(innerWidth*.9/W,innerHeight*.75/H)|0, wall=[...Array(W*H)].map(()=>[1,1,1,1]), seen=new Set([0]), st=[0], D=[[0,-1],[1,0],[0,1],[-1,0]];
+      while(st.length){const c=st[st.length-1],x=c%W,y=c/W|0,nb=D.map((d,i)=>[i,x+d[0],y+d[1]]).filter(([i,a,b])=>a>=0&&b>=0&&a<W&&b<H&&!seen.has(b*W+a));
+        if(!nb.length){st.pop();continue} const [i,a,b]=nb[Math.random()*nb.length|0],k=b*W+a; wall[c][i]=0; wall[k][(i+2)%4]=0; seen.add(k); st.push(k);}
+      const pos=new Map(list().map(p=>[p,[0,0]])), fin=[];
+      $.innerHTML=`<h1>🌀 Atteins l'étoile ⭐</h1><canvas id=cv width=${W*cs} height=${H*cs}></canvas><h2 id=tm></h2>`;
+      const ctx=document.getElementById('cv').getContext('2d');
+      const draw=()=>{ctx.clearRect(0,0,W*cs,H*cs); ctx.strokeStyle='#4dd4ff'; ctx.lineWidth=3; ctx.lineCap='round';
+        wall.forEach((w,c)=>{const x=c%W*cs,y=(c/W|0)*cs; ctx.beginPath();
+          if(w[0]){ctx.moveTo(x,y);ctx.lineTo(x+cs,y)} if(w[1]){ctx.moveTo(x+cs,y);ctx.lineTo(x+cs,y+cs)}
+          if(w[2]){ctx.moveTo(x,y+cs);ctx.lineTo(x+cs,y+cs)} if(w[3]){ctx.moveTo(x,y);ctx.lineTo(x,y+cs)} ctx.stroke()});
+        ctx.font=cs*.7+'px serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('⭐',(W-.5)*cs,(H-.5)*cs);
+        let o=0; pos.forEach(([x,y],p)=>{ctx.fillStyle=p.col; ctx.beginPath(); ctx.arc((x+.5)*cs+(o%3-1)*cs*.15,(y+.5)*cs+((o++/3|0)-.5)*cs*.15,cs*.28,0,7); ctx.fill()});};
+      draw(); send({t:'dpad'}); let s=90;
+      const end=()=>{clearInterval(tm); res()};
+      onIn=(p,v)=>{if(fin.includes(p))return; const [x,y]=pos.get(p); if(wall[y*W+x][v])return;
+        const n=[x+D[v][0],y+D[v][1]]; pos.set(p,n); draw();
+        if(n[0]==W-1&&n[1]==H-1){p.score+=[500,300,200][fin.length]||100; fin.push(p); p.c.send({t:'msg',x:'Arrivé '+fin.length+'e ! 🎉'}); if(fin.length==list().length)end()}};
+      const tm=setInterval(()=>{document.getElementById('tm').textContent=--s+' s'; if(s<=0)end()},1000);
+    })}
+  };
+  async function questions(Q){
+    for(const [q,a,g] of Q){
+      const ans=new Map(); let t0=Date.now();
+      $.innerHTML=`<h1 class=big>${q}</h1><div class=ans>${a.map((x,i)=>`<button class=c${i}>${S[i]} ${x}</button>`).join('')}</div><h2 id=tm>15 s</h2>`;
+      send({t:'q',n:a.length,l:a.length==2?a:null}); onIn=(p,v)=>{if(!ans.has(p)){ans.set(p,[v,Date.now()-t0]); p.c.send({t:'msg',x:'Réponse envoyée ✅'})}};
+      for(let s=15;s>0&&ans.size<list().length;s--){document.getElementById('tm').textContent=s+' s'; await sleep(1000)}
+      onIn=null; ans.forEach(([v,ms],p)=>{if(v==g)p.score+=Math.max(100,1000-(ms/15|0))});
+      send({t:'msg',x:'Regarde la TV 📺'});
+      $.innerHTML=`<h1>Réponse : ${S[g]} ${a[g]}</h1>${board()}`; await sleep(4000);
+    }
   }
-  const board=()=>'<ul>'+Object.values(P).sort((a,b)=>b.score-a.score).map((p,i)=>`<li>${i?'':'👑 '}${p.name} — ${p.score}`).join('')+'</ul>';
-  function final(){send({t:'end'}); $.innerHTML='<h1>🏆 Classement final</h1>'+board()}
 }
 
 function pad(){
   const msg=t=>$.innerHTML='<h1 class=big>'+t+'</h1>';
-  $.innerHTML=`<h1>SalonPad</h1><input id=n placeholder="Ton prénom" maxlength=12><br><button class=btn id=j>Rejoindre</button>`;
+  $.innerHTML=`<h1 class=logo>SalonPad</h1><input id=n placeholder="Ton prénom" maxlength=12><br><button class=btn id=j>Rejoindre</button>`;
   document.getElementById('j').onclick=()=>{
     const name=document.getElementById('n').value.trim()||'Joueur';
     msg('Connexion…');
     const peer=new Peer();
     peer.on('error',e=>msg('Erreur : '+e.type));
     peer.on('open',()=>{
-      const c=peer.connect(room);
+      const c=peer.connect(room), go=v=>c.send({t:'in',v});
+      const bind=()=>$.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('touchstart',e=>{e.preventDefault();go(+b.dataset.v);navigator.vibrate&&navigator.vibrate(20)},{passive:false})||b.addEventListener('click',()=>go(+b.dataset.v)));
       c.on('open',()=>{c.send({t:'join',name}); msg('Tu es dans la partie !<br>Regarde la TV 📺')});
       c.on('data',d=>{
-        if(d.t=='q'){
-          $.innerHTML='<div class=ans>'+[...Array(d.n)].map((_,i)=>`<button class=c${i} data-a=${i}>${S[i]}</button>`).join('')+'</div>';
-          $.querySelectorAll('button').forEach(b=>b.onclick=()=>{c.send({t:'ans',a:+b.dataset.a}); msg('Réponse envoyée ✅')});
-        }
-        if(d.t=='wait')msg('Regarde la TV 📺');
-        if(d.t=='end')msg('Partie terminée 🏆');
+        if(d.t=='me')document.body.style.borderTop='14px solid '+d.col;
+        if(d.t=='msg')msg(d.x);
+        if(d.t=='q')$.innerHTML='<div class=ans>'+[...Array(d.n)].map((_,i)=>`<button class=c${i} data-v=${i}>${d.l?d.l[i]:S[i]}</button>`).join('')+'</div>';
+        if(d.t=='btn')$.innerHTML=`<br><br><button class=huge data-v=1>${d.x}</button>`;
+        if(d.t=='dpad')$.innerHTML='<div class=pad><i></i><button data-v=0>⬆️</button><i></i><button data-v=3>⬅️</button><i></i><button data-v=1>➡️</button><i></i><button data-v=2>⬇️</button><i></i></div>';
+        bind();
       });
     });
   };

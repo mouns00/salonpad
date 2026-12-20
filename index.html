@@ -28,7 +28,7 @@ ul{list-style:none;padding:0;font-size:1.4em}li{margin:6px 0}
 canvas{background:#0006;border-radius:16px;max-width:95vw}
 </style></head><body><div id="app"><h1 class=logo>SalonPad</h1><p>Chargement…</p></div>
 <script>window.onerror=function(m){document.getElementById("app").innerHTML="<p>Erreur : "+m+"</p>"}</script>
-<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@4.3.7/dist/mqtt.min.js"></script>
 <script>
 const QUIZ=[
 ["Capitale de l'Australie ?",["Sydney","Canberra","Melbourne","Perth"],1],
@@ -81,7 +81,7 @@ function tv(){
     const url=location.href.split('?')[0]+'?room='+id;
     $.innerHTML=`<h1 class=logo>SalonPad</h1><div class=home>
       <div class=cat>${GAMES.map((g,i)=>`<button class=card style="background:linear-gradient(135deg,${g[4]},#0008)" onclick=play(${i})><span>${g[1]}</span>${g[2]}<small>${g[3]}</small></button>`).join('')}</div>
-      <div class=side><b>Scanne pour jouer 📱</b><br><br><img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}">
+      <div class=side><b>Scanne pour jouer 📱</b><br><small id=st>Code ${id}</small><br><br><img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}">
       ${list().length?board():'<p>En attente des joueurs…</p>'}</div></div>`;
   }
   window.play=async i=>{

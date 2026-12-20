@@ -2,7 +2,7 @@
 API pour les jeux (fichiers games/*.js) :
   SP.add({id,icon,name,desc,color,run:async()=>{...}})   enregistre un jeu
   SP.players()            joueurs [{id,name,col,score,...}]
-  SP.pad(mode,opts,p)     manette du tel (tous ou p) : 'pad' (croix + A/B, appui/relâche : 'U1','U0','D1','D0','L1','L0','R1','R0','A1','A0','B1','B0')
+  SP.pad(mode,opts,p)     manette du tel (tous ou p) : 'pad' (croix + A/B ; 'pad4' = croix + A B C D, D arrive comme 'E1'/'E0' ; opts.labels {A:'FRAPPE',...}, appui/relâche : 'U1','U0','D1','D0','L1','L0','R1','R0','A1','A0','B1','B0')
                           'choice' {labels:[..]} (envoie l'index 0..n-1) ; 'big' {label} (envoie 'A1'/'A0') ; 'wait' {text}
   SP.input(fn(p,v))       reçoit les entrées
   SP.score(p,n)           ajoute des points (affichés sur le tel)
@@ -126,7 +126,8 @@ function phone(){
    const mb=$('#mn');if(mb)mb.onclick=()=>send({t:'menu'});
    const o=d.o;
    if(d.m=='wait')ui('<h2>'+(o.text||'Regarde la TV 📺')+'</h2>');
-   if(d.m=='pad'){ui('<div class=gp><div class=dpad><button data-k=U>▲</button><button data-k=L>◀</button><span></span><button data-k=R>▶</button><button data-k=D>▼</button></div><div class=ab><button data-k=B class=bb>B</button><button data-k=A class=ba>A</button></div></div>'+(o.menu?'<p class=hint>CROIX : CHOISIR · A : JOUER · B : DIFFICULTÉ</p>':''))}
+   if(d.m=='pad'||d.m=='pad4'){const lb=o.labels||{},B=(k,c)=>'<button data-k='+k+' class=b'+c+'>'+(k=='E'?'D':k)+'<small>'+(lb[k]||'')+'</small></button>';
+    ui('<div class=gp><div class=dpad><button data-k=U>▲</button><button data-k=L>◀</button><span></span><button data-k=R>▶</button><button data-k=D>▼</button></div>'+(d.m=='pad4'?'<div class=ab4>'+B('C','c')+B('E','e')+B('A','a')+B('B','b')+'</div>':'<div class=ab>'+B('B','b')+B('A','a')+'</div>')+'</div>'+(o.menu?'<p class=hint>CROIX : CHOISIR · A : JOUER · B : DIFFICULTÉ</p>':''))}
    if(d.m=='big')ui('<button class=huge data-k=A>'+(o.label||'A')+'</button>');
    if(d.m=='choice'){const L=o.labels||[];ui('<div class=ch'+(L.length>2?' four':'')+'>'+L.map((l,i)=>'<button class=c'+i+' data-c='+i+'>'+'▲◆●■'[i]+' '+l+'</button>').join('')+'</div>');
     document.querySelectorAll('[data-c]').forEach(b=>b.addEventListener('touchstart',e=>{e.preventDefault();go(+b.dataset.c);ui('<h2>RÉPONSE ENVOYÉE ✅</h2>')},{passive:false})||b.addEventListener('click',()=>{go(+b.dataset.c);ui('<h2>RÉPONSE ENVOYÉE ✅</h2>')}))}

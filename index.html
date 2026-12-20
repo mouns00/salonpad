@@ -28,7 +28,7 @@ ul{list-style:none;padding:0;font-size:1.4em}li{margin:6px 0}
 canvas{background:#0006;border-radius:16px;max-width:95vw}
 </style></head><body><div id="app"><h1 class=logo>SalonPad</h1><p>Chargement…</p></div>
 <script>window.onerror=function(m){document.getElementById("app").innerHTML="<p>Erreur : "+m+"</p>"}</script>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.3.2/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 const QUIZ=[
 ["Capitale de l'Australie ?",["Sydney","Canberra","Melbourne","Perth"],1],
@@ -227,15 +227,18 @@ function pad(){
   $.innerHTML=`<h1 class=logo>SalonPad</h1><input id=n placeholder="Ton prénom" maxlength=12><br><button class=btn id=j>Rejoindre</button>`;
   document.getElementById('j').onclick=()=>{
     const name=document.getElementById('n').value.trim()||'Joueur';
-    msg('Connexion…');
-    const peer=new Peer();
-    peer.on('error',e=>msg('Erreur : '+e.type));
+    msg('Connexion au serveur…');
+    const fail=t=>$.innerHTML=`<h1>😕 ${t}</h1><p>Vérifie que la TV affiche bien le QR code (recharge-la si besoin), puis rescanne.</p><button class=btn onclick=location.reload()>Réessayer</button>`;
+    let ok=false; setTimeout(()=>ok||fail('Connexion impossible'),12000);
+    const peer=new Peer({config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}});
+    peer.on('error',e=>{ok=true;fail(e.type=='peer-unavailable'?'Partie introuvable':'Erreur : '+e.type)});
     peer.on('open',()=>{
-      const c=peer.connect(room), go=v=>c.send({t:'in',v});
+      msg('Connexion à la TV…');
+      const c=peer.connect(room,{reliable:true}), go=v=>c.send({t:'in',v});
       const on=(b,ev,f)=>ev.split(' ').forEach(e=>b.addEventListener(e,x=>{x.preventDefault();f()},{passive:false}));
       const bind=()=>{$.querySelectorAll('[data-v]').forEach(b=>on(b,'touchstart mousedown',()=>{go(+b.dataset.v);navigator.vibrate&&navigator.vibrate(20)}));
         $.querySelectorAll('[data-h]').forEach(b=>{on(b,'touchstart mousedown',()=>go(b.dataset.h+1));on(b,'touchend touchcancel mouseup',()=>go(b.dataset.h+0))})};
-      c.on('open',()=>{c.send({t:'join',name}); msg('Tu es dans la partie !<br>Regarde la TV 📺')});
+      c.on('open',()=>{ok=true;c.send({t:'join',name}); msg('Tu es dans la partie !<br>Regarde la TV 📺')});
       c.on('data',d=>{
         if(d.t=='me')document.body.style.borderTop='14px solid '+d.col;
         if(d.t=='msg')msg(d.x);
